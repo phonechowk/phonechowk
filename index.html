@@ -114,28 +114,37 @@ footer a,.note a{color:var(--text)}
       <form id="join-form" novalidate>
         <div>
           <label for="name">Your name</label>
-          <input id="name" name="name" autocomplete="name" required aria-describedby="err-name">
+          <input id="name" name="name" autocomplete="name" maxlength="60" required aria-describedby="err-name">
           <p class="err" id="err-name" role="alert"></p>
         </div>
         <div>
           <label for="shop">Shop name</label>
-          <input id="shop" name="shop" autocomplete="organization" required aria-describedby="err-shop">
+          <input id="shop" name="shop" autocomplete="organization" maxlength="80" required aria-describedby="err-shop">
           <p class="err" id="err-shop" role="alert"></p>
         </div>
         <div>
-          <label for="phone">Mobile number</label>
-          <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="03XX XXXXXXX" required aria-describedby="err-phone">
+          <label for="phone">Mobile number <span class="note">(11 digits, like 0300 1234567)</span></label>
+          <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="03XX XXXXXXX" maxlength="18" required aria-describedby="err-phone">
           <p class="err" id="err-phone" role="alert"></p>
         </div>
         <div>
+          <label for="wa">WhatsApp number <span class="note">(optional)</span></label>
+          <input id="wa" name="wa" type="tel" inputmode="tel" placeholder="Leave empty if same as mobile" maxlength="18" aria-describedby="err-wa">
+          <p class="err" id="err-wa" role="alert"></p>
+        </div>
+        <div>
           <label for="area">City and area</label>
-          <input id="area" name="area" placeholder="City, market or road" required aria-describedby="err-area">
+          <input id="area" name="area" placeholder="City, market or road" maxlength="80" required aria-describedby="err-area">
           <p class="err" id="err-area" role="alert"></p>
+        </div>
+        <div>
+          <label for="landmark">Landmark <span class="note">(optional)</span></label>
+          <input id="landmark" name="landmark" placeholder="Near a mosque, school, chowk or famous shop" maxlength="80">
         </div>
         <div>
           <label for="pin">Shop location pin <span class="note">(optional, recommended)</span></label>
           <div class="pinrow">
-            <input id="pin" name="pin" type="url" inputmode="url" placeholder="Paste a Google Maps link" aria-describedby="pin-status err-pin">
+            <input id="pin" name="pin" type="url" inputmode="url" placeholder="Paste a Google Maps link" maxlength="300" aria-describedby="pin-status err-pin">
             <button class="btn ghost small" type="button" id="pin-btn">Use my current location</button>
           </div>
           <p class="note" id="pin-status" role="status">Tap the button while you are at your shop, or paste a link from Google Maps.</p>
@@ -182,6 +191,18 @@ footer a,.note a{color:var(--text)}
     return null;
   }
 
+  ["phone", "wa"].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.addEventListener("input", function () {
+      el.value = el.value.replace(/[^0-9+\-\s()]/g, "");
+      if (el.getAttribute("aria-invalid")) { setErr(id, ""); }
+    });
+    el.addEventListener("blur", function () {
+      var v = el.value.trim();
+      setErr(id, v && !normalizePhone(v) ? "Enter a valid mobile number, like 03XX XXXXXXX." : "");
+    });
+  });
+
   pinBtn.addEventListener("click", function () {
     if (!navigator.geolocation) {
       pinStatus.textContent = "This browser cannot share location. Paste a Google Maps link instead.";
@@ -212,6 +233,9 @@ footer a,.note a{color:var(--text)}
     var area = document.getElementById("area").value.trim();
     var pin = pinInput.value.trim();
     var phone = normalizePhone(phoneRaw);
+    var waRaw = document.getElementById("wa").value.trim();
+    var waNum = waRaw ? normalizePhone(waRaw) : "";
+    var landmark = document.getElementById("landmark").value.trim();
     var firstBad = null;
 
     function check(id, bad, text) {
@@ -221,6 +245,7 @@ footer a,.note a{color:var(--text)}
     check("name", name.length < 2, "Please enter your name.");
     check("shop", shop.length < 2, "Please enter your shop name.");
     check("phone", !phone, "Enter a valid mobile number, like 03XX XXXXXXX.");
+    check("wa", waRaw !== "" && !waNum, "Enter a valid WhatsApp number, or leave it empty.");
     check("area", area.length < 3, "Please enter your city and area.");
     check("pin", pin !== "" && !/^https?:\/\/\S+$/i.test(pin), "Paste a full link that starts with https://");
 
@@ -238,7 +263,9 @@ footer a,.note a{color:var(--text)}
       "Name: " + name + "\n" +
       "Shop: " + shop + "\n" +
       "Mobile: " + phone + "\n" +
+      "WhatsApp: " + (waNum || "same as mobile") + "\n" +
       "Location: " + area +
+      (landmark ? "\nLandmark: " + landmark : "") +
       (pin ? "\nPin: " + pin : "");
     window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text), "_blank", "noopener");
   });
