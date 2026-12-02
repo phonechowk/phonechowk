@@ -53,6 +53,14 @@ form{display:grid;gap:14px;max-width:520px}
 label{font-weight:600;font-size:.95rem;display:block;margin-bottom:4px}
 input,select{width:100%;padding:12px 14px;font-size:1rem;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);min-height:48px;font-family:inherit}
 .note{color:var(--muted);font-size:.9rem;margin:0}
+.err{color:#D93025;font-size:.88rem;margin:4px 0 0}
+.err:empty{display:none}
+@media (prefers-color-scheme: dark){.err{color:#FF8A80}}
+input[aria-invalid="true"]{border-color:#D93025}
+label .note{font-weight:400}
+.pinrow{display:flex;gap:8px;flex-wrap:wrap}
+.pinrow input{flex:1 1 220px;width:auto}
+.btn.small{padding:10px 16px;font-size:.95rem}
 footer{padding:28px 0 40px;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line)}
 footer p{margin:6px 0}
 </style>
@@ -105,19 +113,32 @@ footer p{margin:6px 0}
       <form id="join-form" novalidate>
         <div>
           <label for="name">Your name</label>
-          <input id="name" name="name" autocomplete="name" required>
+          <input id="name" name="name" autocomplete="name" required aria-describedby="err-name">
+          <p class="err" id="err-name" role="alert"></p>
         </div>
         <div>
           <label for="shop">Shop name</label>
-          <input id="shop" name="shop" autocomplete="organization" required>
+          <input id="shop" name="shop" autocomplete="organization" required aria-describedby="err-shop">
+          <p class="err" id="err-shop" role="alert"></p>
         </div>
         <div>
           <label for="phone">Mobile number</label>
-          <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="03XX XXXXXXX" required>
+          <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="03XX XXXXXXX" required aria-describedby="err-phone">
+          <p class="err" id="err-phone" role="alert"></p>
         </div>
         <div>
           <label for="area">City and area</label>
-          <input id="area" name="area" placeholder="City, market or road" required>
+          <input id="area" name="area" placeholder="City, market or road" required aria-describedby="err-area">
+          <p class="err" id="err-area" role="alert"></p>
+        </div>
+        <div>
+          <label for="pin">Shop location pin <span class="note">(optional, recommended)</span></label>
+          <div class="pinrow">
+            <input id="pin" name="pin" type="url" inputmode="url" placeholder="Paste a Google Maps link" aria-describedby="pin-status err-pin">
+            <button class="btn ghost small" type="button" id="pin-btn">Use my current location</button>
+          </div>
+          <p class="note" id="pin-status" role="status">Tap the button while you are at your shop, or paste a link from Google Maps.</p>
+          <p class="err" id="err-pin" role="alert"></p>
         </div>
         <button class="btn" type="submit">Send on WhatsApp</button>
         <p class="note" id="form-msg" role="status">This opens WhatsApp with your details filled in. We will contact you to verify your shop.</p>
@@ -141,22 +162,81 @@ footer p{margin:6px 0}
 
   var form = document.getElementById("join-form");
   var msg = document.getElementById("form-msg");
+  var pinInput = document.getElementById("pin");
+  var pinBtn = document.getElementById("pin-btn");
+  var pinStatus = document.getElementById("pin-status");
+
+  function setErr(id, text) {
+    document.getElementById("err-" + id).textContent = text || "";
+    var el = document.getElementById(id);
+    if (text) { el.setAttribute("aria-invalid", "true"); } else { el.removeAttribute("aria-invalid"); }
+  }
+
+  function normalizePhone(v) {
+    var d = v.replace(/[\s\-()]/g, "");
+    if (/^\+?923\d{9}$/.test(d)) { return "0" + d.replace(/^\+?92/, ""); }
+    if (/^03\d{9}$/.test(d)) { return d; }
+    return null;
+  }
+
+  pinBtn.addEventListener("click", function () {
+    if (!navigator.geolocation) {
+      pinStatus.textContent = "This browser cannot share location. Paste a Google Maps link instead.";
+      return;
+    }
+    pinBtn.disabled = true;
+    pinStatus.textContent = "Getting your location...";
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude.toFixed(6);
+      var lng = pos.coords.longitude.toFixed(6);
+      pinInput.value = "https://www.google.com/maps?q=" + lat + "," + lng;
+      setErr("pin", "");
+      pinStatus.textContent = "Location added (accurate to about " + Math.round(pos.coords.accuracy) + " m). Best done while you are at your shop.";
+      pinBtn.disabled = false;
+    }, function (err) {
+      pinStatus.textContent = err.code === 1
+        ? "Location permission was denied. Allow it in your browser settings, or paste a Google Maps link instead."
+        : "Could not get your location. Paste a Google Maps link instead.";
+      pinBtn.disabled = false;
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    var f = new FormData(form);
-    var fields = ["name", "shop", "phone", "area"];
-    for (var i = 0; i < fields.length; i++) {
-      if (!String(f.get(fields[i]) || "").trim()) {
-        msg.textContent = "Please fill in every field.";
-        form.elements[fields[i]].focus();
-        return;
-      }
+    var name = document.getElementById("name").value.trim();
+    var shop = document.getElementById("shop").value.trim();
+    var phoneRaw = document.getElementById("phone").value.trim();
+    var area = document.getElementById("area").value.trim();
+    var pin = pinInput.value.trim();
+    var phone = normalizePhone(phoneRaw);
+    var firstBad = null;
+
+    function check(id, bad, text) {
+      setErr(id, bad ? text : "");
+      if (bad && !firstBad) { firstBad = id; }
     }
+    check("name", name.length < 2, "Please enter your name.");
+    check("shop", shop.length < 2, "Please enter your shop name.");
+    check("phone", !phone, "Enter a valid mobile number, like 03XX XXXXXXX.");
+    check("area", area.length < 3, "Please enter your city and area.");
+    check("pin", pin !== "" && !/^https?:\/\/\S+$/i.test(pin), "Paste a full link that starts with https://");
+
+    if (firstBad) {
+      msg.textContent = "Please fix the highlighted fields.";
+      document.getElementById(firstBad).focus();
+      return;
+    }
+    if (/X/i.test(WHATSAPP_NUMBER)) {
+      msg.textContent = "This form is not connected yet. Please try again soon.";
+      return;
+    }
+    msg.textContent = "Opening WhatsApp...";
     var text = "Hi PhoneChowk, I want to register my shop.\n" +
-      "Name: " + f.get("name").trim() + "\n" +
-      "Shop: " + f.get("shop").trim() + "\n" +
-      "Mobile: " + f.get("phone").trim() + "\n" +
-      "Location: " + f.get("area").trim();
+      "Name: " + name + "\n" +
+      "Shop: " + shop + "\n" +
+      "Mobile: " + phone + "\n" +
+      "Location: " + area +
+      (pin ? "\nPin: " + pin : "");
     window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text), "_blank", "noopener");
   });
 </script>
