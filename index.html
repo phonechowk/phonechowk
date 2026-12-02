@@ -63,6 +63,7 @@ label .note{font-weight:400}
 .btn.small{padding:10px 16px;font-size:.95rem}
 footer{padding:28px 0 40px;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line)}
 footer p{margin:6px 0}
+footer a,.note a{color:var(--text)}
 </style>
 </head>
 <body>
@@ -141,6 +142,7 @@ footer p{margin:6px 0}
           <p class="err" id="err-pin" role="alert"></p>
         </div>
         <button class="btn" type="submit">Send on WhatsApp</button>
+        <p class="note">By sending this form you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
         <p class="note" id="form-msg" role="status">This opens WhatsApp with your details filled in. We will contact you to verify your shop.</p>
       </form>
     </div>
@@ -150,13 +152,14 @@ footer p{margin:6px 0}
 <footer>
   <div class="wrap">
     <p><strong>PhoneChowk</strong> is a listing marketplace. Prices and phone conditions are set by each shop. Buyers and shops deal directly, and PhoneChowk is not a party to any sale. Please inspect any phone in person before paying.</p>
+    <p><a href="/terms">Terms</a> &middot; <a href="/privacy">Privacy</a></p>
     <p>&copy; <span id="yr">2026</span> PhoneChowk</p>
   </div>
 </footer>
 
+<script src="/config.js"></script>
 <script>
-  // Replace with your WhatsApp number: country code, no plus sign, no leading zero.
-  var WHATSAPP_NUMBER = "923101370680";
+  var WHATSAPP_NUMBER = (window.PHONECHOWK && window.PHONECHOWK.whatsapp) || "";
 
   document.getElementById("yr").textContent = new Date().getFullYear();
 
@@ -226,7 +229,7 @@ footer p{margin:6px 0}
       document.getElementById(firstBad).focus();
       return;
     }
-    if (/X/i.test(WHATSAPP_NUMBER)) {
+    if (!/^\d{11,15}$/.test(WHATSAPP_NUMBER)) {
       msg.textContent = "This form is not connected yet. Please try again soon.";
       return;
     }
